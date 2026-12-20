@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ha">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daneji Tap</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background: #111827; color: #f9fafb; padding: 30px; }
+    button { font-size: 20px; padding: 14px 28px; border: none; border-radius: 10px; background: #10b981; color: #111827; font-weight: bold; }
+    .box { margin: 20px auto; max-width: 360px; background: #1f2937; padding: 24px; border-radius: 14px; }
+    .score { font-size: 48px; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Daneji Tap</h1>
+    <p>Lokaci: <span id="time">15</span>s</p>
+    <div class="score" id="score">0</div>
+    <button id="tapBtn" onclick="tap()">Danna Ni!</button>
+    <br /><br />
+    <button onclick="startGame()" style="background:#3b82f6;color:#fff;font-size:16px;">Fara Wasa</button>
+  </div>
+  <script>
+    let score = 0, timeLeft = 15, timer = null, active = false;
+    function startGame() {
+      score = 0; timeLeft = 15; active = true;
+      document.getElementById("score").textContent = score;
+      document.getElementById("time").textContent = timeLeft;
+      clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById("time").textContent = timeLeft;
+        if (timeLeft <= 0) { clearInterval(timer); active = false; }
+      }, 1000);
+    }
+    function tap() {
+      if (!active) return;
+      score++;
+      document.getElementById("score").textContent = score;
+    }
+  </script>
+</body>
+</html>
