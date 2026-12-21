@@ -150,4 +150,202 @@
     const LANE_W = canvas.width / LANE_COUNT;
     const PLAYER_Y = canvas.height - 95;
 
-    let lane = 1; //
+    let lane = 1;
+    let score = 0;
+    let coins = 0;
+    let bestScore = Number(localStorage.getItem("daneji_run_best") || 0);
+    let speed = 5;
+    let frame = 0;
+    let roadOffset = 0;
+    let running = false;
+    let animId;
+
+    let obstacles = [];
+    let pickups = [];
+
+    bestEl.textContent = bestScore;
+
+    function resetGame() {
+      lane = 1;
+      score = 0;
+      coins = 0;
+      speed = 5;
+      frame = 0;
+      obstacles = [];
+      pickups = [];
+      scoreEl.textContent = "0";
+      coinsEl.textContent = "0";
+      running = true;
+      overlay.style.display = "none";
+      finalMsg.style.display = "none";
+      loop();
+    }
+
+    function moveLeft() {
+      if (running && lane > 0) lane--;
+    }
+
+    function moveRight() {
+      if (running && lane < LANE_COUNT - 1) lane++;
+    }
+
+    document.getElementById("btn-left").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      moveLeft();
+    });
+    document.getElementById("btn-right").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      moveRight();
+    });
+
+    let touchStartX = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    canvas.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 25) {
+        if (dx < 0) moveLeft();
+        else moveRight();
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") moveLeft();
+      if (e.key === "ArrowRight" || e.key === "d") moveRight();
+    });
+
+    btnStart.addEventListener("click", resetGame);
+
+    function spawnObjects() {
+      const spawnRate = Math.max(32, Math.floor(68 - speed * 2.5));
+      if (frame % spawnRate === 0) {
+        const obsLane = Math.floor(Math.random() * LANE_COUNT);
+        obstacles.push({ lane: obsLane, y: -60, w: 68, h: 44 });
+
+        if (Math.random() < 0.75) {
+          let coinLane = Math.floor(Math.random() * LANE_COUNT);
+          if (coinLane === obsLane) coinLane = (obsLane + 1) % LANE_COUNT;
+          pickups.push({ lane: coinLane, y: -45, r: 14 });
+        }
+      }
+    }
+
+    function drawRoad() {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([28, 28]);
+      ctx.lineDashOffset = -roadOffset;
+
+      for (let i = 1; i < LANE_COUNT; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * LANE_W, 0);
+        ctx.lineTo(i * LANE_W, canvas.height);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    function drawPlayer() {
+      const cx = lane * LANE_W + LANE_W / 2;
+      const bounce = Math.sin(frame * 0.25) * 4;
+
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(cx, PLAYER_Y + 34, 24, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(cx - 22, PLAYER_Y - 12 + bounce, 44, 42, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(cx, PLAYER_Y - 22 + bounce, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function gameOver() {
+      running = false;
+      cancelAnimationFrame(animId);
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("daneji_run_best", bestScore);
+        bestEl.textContent = bestScore;
+      }
+      finalMsg.textContent = `Wasan ya ƙare! Maki: ${score} | Zinariya: ${coins}`;
+      finalMsg.style.display = "block";
+      btnStart.textContent = "Sake Gudu";
+      overlay.style.display = "flex";
+    }
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      roadOffset += speed;
+
+      if (frame % 300 === 0 && speed < 14) speed += 0.5;
+      if (frame % 6 === 0) {
+        score++;
+        scoreEl.textContent = score;
+      }
+
+      spawnObjects();
+      drawRoad();
+
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const c = pickups[i];
+        c.y += speed;
+        const cx = c.lane * LANE_W + LANE_W / 2;
+
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(cx, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ca8a04";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        if (c.lane === lane && Math.abs(c.y - PLAYER_Y) < 38) {
+          coins++;
+          score += 5;
+          coinsEl.textContent = coins;
+          scoreEl.textContent = score;
+          pickups.splice(i, 1);
+          continue;
+        }
+        if (c.y > canvas.height + 40) pickups.splice(i, 1);
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.y += speed;
+        const ox = o.lane * LANE_W + (LANE_W - o.w) / 2;
+
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.roundRect(ox, o.y, o.w, o.h, 8);
+        ctx.fill();
+        ctx.fillStyle = "#fecaca";
+        ctx.fillRect(ox + 8, o.y + 8, o.w - 16, 8);
+
+        if (o.lane === lane && o.y + o.h > PLAYER_Y - 18 && o.y < PLAYER_Y + 28) {
+          gameOver();
+          return;
+        }
+        if (o.y > canvas.height + 60) obstacles.splice(i, 1);
+      }
+
+      drawPlayer();
+      animId = requestAnimationFrame(loop);
+    }
+
+    drawRoad();
+    drawPlayer();
+  </script>
+</body>
+</html>
