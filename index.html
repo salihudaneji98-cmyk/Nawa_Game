@@ -7,17 +7,18 @@
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #hud {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10;
       display: flex; justify-content: space-between; align-items: center; pointer-events: none;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.78); color: #f8fafc; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(15, 23, 42, 0.82); color: #f8fafc; border: 1px solid rgba(255,255,255,0.18);
       padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
     }
     #crosshair {
       position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
-      border: 2px solid rgba(250, 204, 21, 0.9); border-radius: 50%; pointer-events: none; z-index: 9;
+      border: 2px solid rgba(250, 204, 21, 0.92); border-radius: 50%; pointer-events: none; z-index: 9;
     }
     #crosshair::after {
       content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
@@ -30,18 +31,19 @@
     .pad { display: grid; grid-template-columns: repeat(3, 54px); gap: 6px; pointer-events: auto; }
     .btn {
       height: 54px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(30, 41, 59, 0.82); color: #fff; font-weight: 800; font-size: 15px;
+      background: rgba(30, 41, 59, 0.85); color: #fff; font-weight: 800; font-size: 15px;
       touch-action: none;
     }
     .btn:active { background: #eab308; color: #0f172a; }
     #fireBtn {
       width: 96px; height: 96px; border-radius: 50%; pointer-events: auto;
-      background: rgba(220, 38, 38, 0.9); border: 3px solid #fecaca; font-size: 16px;
+      background: rgba(220, 38, 38, 0.92); border: 3px solid #fecaca; font-size: 16px;
     }
     #overlay {
-      position: fixed; inset: 0; z-index: 20; background: rgba(2, 6, 23, 0.88);
+      position: fixed; inset: 0; z-index: 20; background: rgba(2, 6, 23, 0.9);
       display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; text-align: center; padding: 24px;
     }
+    #statusMsg { max-width: 360px; color: #f87171; font-size: 13px; margin-top: 10px; min-height: 18px; }
     #startBtn {
       margin-top: 16px; padding: 14px 28px; font-size: 18px; font-weight: 800;
       border: none; border-radius: 12px; background: #eab308; color: #0f172a; cursor: pointer;
@@ -67,163 +69,260 @@
   <div id="overlay">
     <h1 style="margin:0;font-size:32px;color:#facc15;">DANEJI STREET 3D</h1>
     <p style="max-width:360px;color:#cbd5e1;line-height:1.5;">
-      Drag right side of screen to look around. Use WASD or touch buttons to move. Tap FIRE to shoot red targets.
+      Drag screen to look around. Use WASD or touch buttons to move. Tap FIRE to shoot red targets.
     </p>
-    <button id="startBtn">PLAY 3D</button>
+    <div id="statusMsg">Loading 3D engine...</div>
+    <button id="startBtn" disabled>PLAY 3D</button>
   </div>
 
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script>
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0ea5e9);
-    scene.fog = new THREE.Fog(0x0ea5e9, 25, 95);
-
-    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
-    dirLight.position.set(20, 40, 15);
-    scene.add(dirLight);
-
-    // Street ground
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
-
-    // Road stripes
-    for (let i = -60; i <= 60; i += 10) {
-      const stripe = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.6, 5),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-      );
-      stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(0, 0.03, i);
-      scene.add(stripe);
-    }
-
-    // City blocks (GTA-style cover)
-    const buildings = [];
-    const bGeo = new THREE.BoxGeometry(8, 1, 8);
-    for (let i = 0; i < 24; i++) {
-      const h = 6 + (i % 5) * 4;
-      const mat = new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x475569 : 0x334155 });
-      const b = new THREE.Mesh(bGeo, mat);
-      const angle = (i / 24) * Math.PI * 2;
-      const rad = 20 + (i % 3) * 14;
-      b.scale.y = h;
-      b.position.set(Math.cos(angle) * rad, h / 2, Math.sin(angle) * rad);
-      scene.add(b);
-      buildings.push(b);
-    }
-
-    // Player state
-    let hp = 100, score = 0, wave = 1, alive = false;
-    let yaw = 0, pitch = 0;
-    const keys = { w: false, a: false, s: false, d: false };
-    const playerPos = new THREE.Vector3(0, 1.7, 12);
-
-    // Enemies
-    const enemies = [];
-    function spawnEnemy() {
-      const e = new THREE.Mesh(
-        new THREE.BoxGeometry(1.4, 2.2, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0xef4444 })
-      );
-      const a = Math.random() * Math.PI * 2;
-      const dist = 16 + Math.random() * 22;
-      e.position.set(Math.cos(a) * dist, 1.1, Math.sin(a) * dist);
-      scene.add(e);
-      enemies.push({ mesh: e, hp: 2 });
-    }
-    for (let i = 0; i < 5; i++) spawnEnemy();
-
-    // Bullets
-    const bullets = [];
-    function shoot() {
-      if (!alive) return;
-      const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).normalize();
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-      );
-      m.position.copy(playerPos).addScaledVector(dir, 1.2);
-      scene.add(m);
-      bullets.push({ mesh: m, vel: dir.multiplyScalar(1.8), life: 60 });
-    }
-
-    // Controls
-    window.addEventListener('keydown', e => {
-      const k = e.key.toLowerCase();
-      if (k in keys) keys[k] = true;
-      if (e.code === 'Space') shoot();
-    });
-    window.addEventListener('keyup', e => {
-      const k = e.key.toLowerCase();
-      if (k in keys) keys[k] = false;
-    });
-
-    document.querySelectorAll('.pad .btn').forEach(btn => {
-      const k = btn.dataset.k;
-      const down = e => { e.preventDefault(); keys[k] = true; };
-      const up = e => { e.preventDefault(); keys[k] = false; };
-      btn.addEventListener('touchstart', down, { passive: false });
-      btn.addEventListener('touchend', up);
-      btn.addEventListener('mousedown', down);
-      btn.addEventListener('mouseup', up);
-    });
-    document.getElementById('fireBtn').addEventListener('touchstart', e => { e.preventDefault(); shoot(); }, { passive: false });
-    document.getElementById('fireBtn').addEventListener('mousedown', shoot);
-
-    // Touch look drag
-    let lastX = null, lastY = null;
-    renderer.domElement.addEventListener('touchstart', e => {
-      const t = e.touches[0];
-      lastX = t.clientX; lastY = t.clientY;
-    }, { passive: true });
-    renderer.domElement.addEventListener('touchmove', e => {
-      if (lastX === null) return;
-      const t = e.touches[0];
-      const dx = t.clientX - lastX;
-      const dy = t.clientY - lastY;
-      lastX = t.clientX; lastY = t.clientY;
-      yaw -= dx * 0.006;
-      pitch = Math.max(-1.1, Math.min(1.1, pitch - dy * 0.005));
-    }, { passive: true });
-
-    const overlay = document.getElementById('overlay');
+    const statusEl = document.getElementById('statusMsg');
     const startBtn = document.getElementById('startBtn');
-    function resetGame() {
-      hp = 100; score = 0; wave = 1; alive = true;
-      playerPos.set(0, 1.7, 12); yaw = 0; pitch = 0;
-      enemies.forEach(en => scene.remove(en.mesh));
-      enemies.length = 0;
+    const cdns = [
+      'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
+      'https://unpkg.com/three@0.160.0/build/three.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js'
+    ];
+
+    function loadScript(i) {
+      if (i >= cdns.length) {
+        statusEl.textContent = 'Failed to load Three.js. Check data/network or try another browser.';
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = cdns[i];
+      s.onload = () => {
+        if (window.THREE) initGame();
+        else loadScript(i + 1);
+      };
+      s.onerror = () => loadScript(i + 1);
+      document.head.appendChild(s);
+    }
+
+    function initGame() {
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+      } catch (err) {
+        statusEl.textContent = 'WebGL is disabled or unsupported on this device.';
+        return;
+      }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0ea5e9);
+      scene.fog = new THREE.Fog(0x0ea5e9, 25, 95);
+
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight.position.set(20, 40, 15);
+      scene.add(dirLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      for (let i = -60; i <= 60; i += 10) {
+        const stripe = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.6, 5),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        stripe.rotation.x = -Math.PI / 2;
+        stripe.position.set(0, 0.03, i);
+        scene.add(stripe);
+      }
+
+      const bGeo = new THREE.BoxGeometry(8, 1, 8);
+      for (let i = 0; i < 24; i++) {
+        const h = 6 + (i % 5) * 4;
+        const mat = new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x475569 : 0x334155 });
+        const b = new THREE.Mesh(bGeo, mat);
+        const angle = (i / 24) * Math.PI * 2;
+        const rad = 20 + (i % 3) * 14;
+        b.scale.y = h;
+        b.position.set(Math.cos(angle) * rad, h / 2, Math.sin(angle) * rad);
+        scene.add(b);
+      }
+
+      let hp = 100, score = 0, wave = 1, alive = false;
+      let yaw = 0, pitch = 0;
+      const keys = { w: false, a: false, s: false, d: false };
+      const playerPos = new THREE.Vector3(0, 1.7, 12);
+
+      const enemies = [];
+      function spawnEnemy() {
+        const e = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 2.2, 1.4),
+          new THREE.MeshStandardMaterial({ color: 0xef4444 })
+        );
+        const a = Math.random() * Math.PI * 2;
+        const dist = 16 + Math.random() * 22;
+        e.position.set(Math.cos(a) * dist, 1.1, Math.sin(a) * dist);
+        scene.add(e);
+        enemies.push({ mesh: e, hp: 2 });
+      }
       for (let i = 0; i < 5; i++) spawnEnemy();
-      updateHud();
-      overlay.style.display = 'none';
-    }
-    startBtn.addEventListener('click', resetGame);
 
-    function updateHud() {
-      document.getElementById('hp').textContent = Math.max(0, Math.round(hp));
-      document.getElementById('score').textContent = score;
-      document.getElementById('wave').textContent = wave;
+      const bullets = [];
+      function shoot() {
+        if (!alive) return;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).normalize();
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 6, 6),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        m.position.copy(playerPos).addScaledVector(dir, 1.2);
+        scene.add(m);
+        bullets.push({ mesh: m, vel: dir.multiplyScalar(1.8), life: 60 });
+      }
+
+      window.addEventListener('keydown', e => {
+        const k = e.key.toLowerCase();
+        if (k in keys) keys[k] = true;
+        if (e.code === 'Space') shoot();
+      });
+      window.addEventListener('keyup', e => {
+        const k = e.key.toLowerCase();
+        if (k in keys) keys[k] = false;
+      });
+
+      document.querySelectorAll('.pad .btn').forEach(btn => {
+        const k = btn.dataset.k;
+        const down = e => { e.preventDefault(); keys[k] = true; };
+        const up = e => { e.preventDefault(); keys[k] = false; };
+        btn.addEventListener('touchstart', down, { passive: false });
+        btn.addEventListener('touchend', up);
+        btn.addEventListener('mousedown', down);
+        btn.addEventListener('mouseup', up);
+      });
+      document.getElementById('fireBtn').addEventListener('touchstart', e => { e.preventDefault(); shoot(); }, { passive: false });
+      document.getElementById('fireBtn').addEventListener('mousedown', shoot);
+
+      let lastX = null, lastY = null;
+      renderer.domElement.addEventListener('touchstart', e => {
+        const t = e.touches[0];
+        lastX = t.clientX; lastY = t.clientY;
+      }, { passive: true });
+      renderer.domElement.addEventListener('touchmove', e => {
+        if (lastX === null) return;
+        const t = e.touches[0];
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX; lastY = t.clientY;
+        yaw -= dx * 0.006;
+        pitch = Math.max(-1.1, Math.min(1.1, pitch - dy * 0.005));
+      }, { passive: true });
+
+      const overlay = document.getElementById('overlay');
+      function resetGame() {
+        hp = 100; score = 0; wave = 1; alive = true;
+        playerPos.set(0, 1.7, 12); yaw = 0; pitch = 0;
+        enemies.forEach(en => scene.remove(en.mesh));
+        enemies.length = 0;
+        for (let i = 0; i < 5; i++) spawnEnemy();
+        updateHud();
+        overlay.style.display = 'none';
+      }
+      startBtn.addEventListener('click', resetGame);
+
+      function updateHud() {
+        document.getElementById('hp').textContent = Math.max(0, Math.round(hp));
+        document.getElementById('score').textContent = score;
+        document.getElementById('wave').textContent = wave;
+      }
+
+      function loop() {
+        requestAnimationFrame(loop);
+        if (alive) {
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const speed = 0.22;
+          if (keys.w) playerPos.addScaledVector(forward, speed);
+          if (keys.s) playerPos.addScaledVector(forward, -speed);
+          if (keys.a) playerPos.addScaledVector(right, -speed);
+          if (keys.d) playerPos.addScaledVector(right, speed);
+          playerPos.x = Math.max(-55, Math.min(55, playerPos.x));
+          playerPos.z = Math.max(-55, Math.min(55, playerPos.z));
+
+          for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i];
+            b.mesh.position.add(b.vel);
+            b.life--;
+            let hit = false;
+            for (let j = enemies.length - 1; j >= 0; j--) {
+              if (b.mesh.position.distanceTo(enemies[j].mesh.position) < 1.5) {
+                enemies[j].hp--;
+                hit = true;
+                if (enemies[j].hp <= 0) {
+                  scene.remove(enemies[j].mesh);
+                  enemies.splice(j, 1);
+                  score += 100;
+                  updateHud();
+                }
+                break;
+              }
+            }
+            if (hit || b.life <= 0) {
+              scene.remove(b.mesh);
+              bullets.splice(i, 1);
+            }
+          }
+
+          for (const en of enemies) {
+            const toPlayer = playerPos.clone().sub(en.mesh.position);
+            toPlayer.y = 0;
+            const dist = toPlayer.length();
+            if (dist > 2.2) {
+              toPlayer.normalize();
+              en.mesh.position.addScaledVector(toPlayer, 0.06 + wave * 0.01);
+            } else {
+              hp -= 0.25;
+              updateHud();
+              if (hp <= 0) {
+                alive = false;
+                overlay.querySelector('h1').textContent = 'GAME OVER';
+                statusEl.style.color = '#cbd5e1';
+                statusEl.textContent = 'Final Score: ' + score;
+                startBtn.textContent = 'PLAY AGAIN';
+                overlay.style.display = 'flex';
+              }
+            }
+          }
+
+          if (enemies.length === 0) {
+            wave++;
+            for (let i = 0; i < 4 + wave; i++) spawnEnemy();
+            updateHud();
+          }
+        }
+
+        camera.position.copy(playerPos);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+        renderer.render(scene, camera);
+      }
+
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = 'Ready!';
+      startBtn.disabled = false;
+      loop();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
     }
 
-    function loop() {
-      requestAnimationFrame(loop);
-      if (alive) {
-        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-        const speed = 0.22;
-        if (keys.w) playerPos.addScaledVector(forward, speed);
-        if (keys.s) playerPos.addScaledVector(forward, -speed);
-        if (keys.a) playerPos.addScaledVector(right, -speed);
-        if (keys.d) playerPos.addScaledVector(right, speed);
-        playerPos.x = Math.max(-55, Math.min(55, playerPos.x));
-        playerPos.
+    loadScript(0);
+  </script>
+</body>
+</html>
