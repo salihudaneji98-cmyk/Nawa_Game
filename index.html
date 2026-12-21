@@ -316,11 +316,16 @@
 
       items.sort((a, b) => a.z - b.z).forEach(drawItem);
       drawBall();
-      raf = requestAnimationFrame(loop);
-    }
-
+      raf = requestAnimationFrame(drawScene();
     drawScene();
     drawBall();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
