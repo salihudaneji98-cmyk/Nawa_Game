@@ -3,122 +3,166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Daneji Lane Shooter</title>
+  <title>Daneji Lane Shooter 3D</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body {
-      margin: 0;
-      background: #070d18;
-      color: #fff;
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0b1220; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      overflow: hidden;
       touch-action: none;
     }
-    #frame {
-      position: relative;
-      width: 100%;
-      max-width: 420px;
-      height: 680px;
-      max-height: 88vh;
-      border-radius: 20px;
-      overflow: hidden;
-      border: 2px solid #263652;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
-      background: #cbd5e1;
-    }
-    canvas { width: 100%; height: 100%; display: block; }
     #hud {
-      position: absolute;
-      top: 12px; left: 12px; right: 12px;
-      display: flex; justify-content: space-between; gap: 8px;
-      pointer-events: none;
+      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 10;
+      display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
     }
-    .tag {
-      background: rgba(15, 23, 42, 0.78);
-      color: #f8fafc;
-      border: 1px solid rgba(255,255,255,0.2);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-weight: 800;
-      font-size: 13px;
+    .pill {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 7px 12px; border-radius: 999px; font-weight: 800; font-size: 13px;
     }
     #overlay {
-      position: absolute; inset: 0;
-      background: rgba(7, 13, 24, 0.88);
+      position: fixed; inset: 0; z-index: 20;
+      background: rgba(7, 11, 20, 0.9);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 24px;
     }
-    #overlay h1 { margin: 0 0 8px; font-size: 30px; color: #38bdf8; }
+    #overlay h1 { margin: 0 0 8px; font-size: 32px; color: #38bdf8; }
     #overlay p { margin: 4px 0; color: #cbd5e1; font-size: 14px; }
-    #btn-start {
+    #btn-play {
       margin-top: 18px; padding: 14px 36px; border: 0; border-radius: 999px;
       background: #22c55e; color: #05130a; font-weight: 900; font-size: 17px; cursor: pointer;
     }
-    #pad {
-      width: 100%; max-width: 420px;
-      display: flex; gap: 10px; margin-top: 10px; padding: 0 6px;
+    #controls {
+      position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 12px; max-width: 440px; margin: 0 auto;
     }
-    .pad-btn {
-      flex: 1; padding: 13px; border-radius: 12px;
-      border: 1px solid #334155; background: #162238; color: #fff;
-      font-size: 18px; font-weight: 800; cursor: pointer;
+    .ctrl {
+      flex: 1; padding: 14px; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(22, 34, 56, 0.88); color: #fff; font-size: 18px; font-weight: 800;
     }
   </style>
 </head>
 <body>
-  <div id="frame">
-    <canvas id="c" width="420" height="680"></canvas>
-    <div id="hud">
-      <div class="tag">SQUAD <span id="squad">1</span></div>
-      <div class="tag">SCORE <span id="score">0</span></div>
-      <div class="tag">BEST <span id="best">0</span></div>
-    </div>
-    <div id="overlay">
-      <h1>PICK YOUR LANE</h1>
-      <p>Move Left / Right to shoot red mobs &amp; pick power gates.</p>
-      <p id="end-msg" style="color:#facc15;font-weight:800;display:none;"></p>
-      <button id="btn-start">PLAY</button>
-    </div>
-  </div>
-  <div id="pad">
-    <button class="pad-btn" id="left">◀ LANE</button>
-    <button class="pad-btn" id="right">LANE ▶</button>
+  <div id="hud">
+    <div class="pill">SQUAD <span id="squad">1</span></div>
+    <div class="pill">SCORE <span id="score">0</span></div>
+    <div class="pill">BEST <span id="best">0</span></div>
   </div>
 
-  <script>
-    const canvas = document.getElementById("c");
-    const ctx = canvas.getContext("2d");
+  <div id="overlay">
+    <h1>PICK YOUR LANE 3D</h1>
+    <p>Switch lanes to grab power gates &amp; shoot incoming red mobs.</p>
+    <p id="msg" style="color:#facc15;font-weight:800;display:none;"></p>
+    <button id="btn-play">PLAY</button>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl" id="btn-left">◀ LEFT</button>
+    <button class="ctrl" id="btn-right">RIGHT ▶</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.169.0/build/three.module.js";
+
+    const LANES = [-2.4, 2.4];
     const squadEl = document.getElementById("squad");
     const scoreEl = document.getElementById("score");
     const bestEl = document.getElementById("best");
     const overlay = document.getElementById("overlay");
-    const endMsg = document.getElementById("end-msg");
-    const startBtn = document.getElementById("btn-start");
+    const msgEl = document.getElementById("msg");
+    const playBtn = document.getElementById("btn-play");
 
-    const W = canvas.width, H = canvas.height;
-    const LANES = [W * 0.25, W * 0.75];
-
-    let best = Number(localStorage.getItem("daneji_lane_best") || 0);
+    let best = Number(localStorage.getItem("daneji_lane_3d_best") || 0);
     bestEl.textContent = best;
 
-    let running = false, lane = 0, visualX = LANES[0];
-    let squad = 1, score = 0, speed = 3.2, frame = 0, raf;
-    let bullets = [], gates = [], mobs = [];
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x94a3b8);
+    scene.fog = new THREE.Fog(0x94a3b8, 26, 95);
 
-    function reset() {
-      lane = 0; visualX = LANES[0];
-      squad = 1; score = 0; speed = 3.2; frame = 0;
-      bullets = []; gates = []; mobs = [];
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(0, 10.5, 13);
+    camera.lookAt(0, 0.5, -14);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.35));
+    const dir = new THREE.DirectionalLight(0xfffbeb, 1.25);
+    dir.position.set(8, 20, 10);
+    scene.add(dir);
+
+    // Deck / road
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 0.5, 150),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+    );
+    deck.position.set(0, -0.25, -55);
+    scene.add(deck);
+
+    // Side containers (left amber, right blue)
+    const leftWall = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 2.2, 150),
+      new THREE.MeshStandardMaterial({ color: 0xb45309 })
+    );
+    leftWall.position.set(-5.3, 0.9, -55);
+    const rightWall = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 2.2, 150),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb })
+    );
+    rightWall.position.set(5.3, 0.9, -55);
+    scene.add(leftWall, rightWall);
+
+    // Center divider
+    const divider = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.08, 150),
+      new THREE.MeshStandardMaterial({ color: 0x475569 })
+    );
+    divider.position.set(0, 0.04, -55);
+    scene.add(divider);
+
+    // Blue hero
+    const player = new THREE.Group();
+    const heroBody = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.55, 0.7, 6, 12),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb })
+    );
+    heroBody.position.y = 1.05;
+    const heroHelmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
+    );
+    heroHelmet.position.y = 1.85;
+    player.add(heroBody, heroHelmet);
+    player.position.set(LANES[0], 0, 2.5);
+    scene.add(player);
+
+    const bulletGeo = new THREE.SphereGeometry(0.18, 8, 8);
+    const bulletMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    const soldierGeo = new THREE.CapsuleGeometry(0.32, 0.45, 4, 8);
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
+
+    let running = false, lane = 0, squad = 1, score = 0;
+    let speed = 0.36, fireCooldown = 0, waveTimer = 0;
+    const bullets = [], mobs = [], gates = [], sparks = [];
+
+    function clearAll() {
+      [...bullets, ...mobs, ...gates, ...sparks].forEach(o => scene.remove(o.mesh || o));
+      bullets.length = 0; mobs.length = 0; gates.length = 0; sparks.length = 0;
+    }
+
+    function resetGame() {
+      clearAll();
+      lane = 0; squad = 1; score = 0; speed = 0.36; fireCooldown = 0; waveTimer = 0;
+      player.position.x = LANES[0];
       squadEl.textContent = "1"; scoreEl.textContent = "0";
-      endMsg.style.display = "none";
+      msgEl.style.display = "none";
       overlay.style.display = "none";
       running = true;
-      loop();
     }
 
     function setLane(l) {
@@ -126,219 +170,85 @@
       lane = Math.max(0, Math.min(1, l));
     }
 
-    document.getElementById("left").addEventListener("pointerdown", e => { e.preventDefault(); setLane(0); });
-    document.getElementById("right").addEventListener("pointerdown", e => { e.preventDefault(); setLane(1); });
+    document.getElementById("btn-left").addEventListener("pointerdown", e => { e.preventDefault(); setLane(0); });
+    document.getElementById("btn-right").addEventListener("pointerdown", e => { e.preventDefault(); setLane(1); });
     window.addEventListener("keydown", e => {
       if (e.key === "ArrowLeft" || e.key === "a") setLane(0);
       if (e.key === "ArrowRight" || e.key === "d") setLane(1);
     });
 
     let sx = 0;
-    canvas.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
-    canvas.addEventListener("touchend", e => {
+    window.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+    window.addEventListener("touchend", e => {
       const dx = e.changedTouches[0].clientX - sx;
-      if (Math.abs(dx) > 20) setLane(dx < 0 ? 0 : 1);
+      if (Math.abs(dx) > 22) setLane(dx < 0 ? 0 : 1);
     }, { passive: true });
 
-    startBtn.addEventListener("click", reset);
+    playBtn.addEventListener("click", resetGame);
+
+    function createGateMesh(laneIdx, good) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 2.2, 0.35),
+        new THREE.MeshStandardMaterial({
+          color: good ? 0x2563eb : 0xdc2626,
+          transparent: true,
+          opacity: 0.65
+        })
+      );
+      mesh.position.set(LANES[laneIdx], 1.15, -72);
+      scene.add(mesh);
+      return mesh;
+    }
+
+    function spawnMobGroup(laneIdx, count) {
+      const group = new THREE.Group();
+      const visible = Math.min(18, Math.max(4, Math.ceil(count / 2)));
+      for (let i = 0; i < visible; i++) {
+        const s = new THREE.Mesh(soldierGeo, redMat);
+        const col = (i % 3) - 1;
+        const row = Math.floor(i / 3);
+        s.position.set(col * 0.95, 0.65, -row * 1.15);
+        group.add(s);
+      }
+      group.position.set(LANES[laneIdx], 0, -82);
+      scene.add(group);
+      mobs.push({ lane: laneIdx, hp: count, mesh: group });
+    }
 
     function spawnWave() {
-      // Left/Right gates
       const ops = [
-        { text: "+5", add: 5, mul: 1 },
-        { text: "x2", add: 0, mul: 2 },
-        { text: "+10", add: 10, mul: 1 },
-        { text: "-3", add: -3, mul: 1 }
+        { add: 6, mul: 1, good: true },
+        { add: 0, mul: 2, good: true },
+        { add: 10, mul: 1, good: true },
+        { add: -3, mul: 1, good: false }
       ];
       const g0 = ops[Math.floor(Math.random() * ops.length)];
       const g1 = ops[Math.floor(Math.random() * (ops.length - 1))];
-      gates.push({ lane: 0, y: -70, ...g0, used: false });
-      gates.push({ lane: 1, y: -70, ...g1, used: false });
+      gates.push({ lane: 0, ...g0, used: false, mesh: createGateMesh(0, g0.good) });
+      gates.push({ lane: 1, ...g1, used: false, mesh: createGateMesh(1, g1.good) });
 
-      // Red mob horde
       const mobLane = Math.random() < 0.5 ? 0 : 1;
-      const hp = Math.max(10, Math.floor(14 + score * 0.12));
-      mobs.push({ lane: mobLane, y: -155, hp, maxHp: hp });
+      const hp = Math.max(12, Math.floor(16 + score * 0.08));
+      spawnMobGroup(mobLane, hp);
     }
 
-    function drawTrack() {
-      // Deck / road
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(0, 0, W, H);
-
-      // Side containers / rails
-      ctx.fillStyle = "#b45309";
-      ctx.fillRect(0, 0, 26, H);
-      ctx.fillStyle = "#2563eb";
-      ctx.fillRect(W - 26, 0, 26, H);
-
-      // Center lane divider
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 4;
-      ctx.setLineDash([24, 18]);
-      ctx.beginPath();
-      ctx.moveTo(W / 2, 0);
-      ctx.lineTo(W / 2, H);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    function drawGates() {
-      for (const g of gates) {
-        if (g.used) continue;
-        const x = g.lane === 0 ? 34 : W / 2 + 6;
-        const w = W / 2 - 40;
-        const good = g.mul > 1 || g.add > 0;
-        ctx.fillStyle = good ? "rgba(37, 99, 235, 0.86)" : "rgba(220, 38, 38, 0.86)";
-        ctx.beginPath();
-        ctx.roundRect(x, g.y, w, 46, 10);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.font = "900 22px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(g.text, x + w / 2, g.y + 31);
-      }
-    }
-
-    function drawMobs() {
-      for (const m of mobs) {
-        const x = m.lane === 0 ? 36 : W / 2 + 8;
-        const w = W / 2 - 44;
-        ctx.fillStyle = "#991b1b";
-        ctx.beginPath();
-        ctx.roundRect(x, m.y, w, 78, 12);
-        ctx.fill();
-
-        // Mini red troops
-        ctx.fillStyle = "#ef4444";
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 4; c++) {
-            ctx.beginPath();
-            ctx.arc(x + 22 + c * 36, m.y + 24 + r * 28, 11, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.fillStyle = "#fef08a";
-        ctx.font = "900 20px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(m.hp, x + w / 2, m.y + 46);
-      }
-    }
-
-    function drawPlayer() {
-      visualX += (LANES[lane] - visualX) * 0.25;
-      const y = H - 105;
-
-      // Bullet fire rate based on squad
-      const rate = Math.max(5, 14 - Math.floor(squad / 4));
-      if (frame % rate === 0) {
-        bullets.push({ x: visualX, y: y - 24 });
-      }
-
-      // Blue runner
-      ctx.fillStyle = "rgba(15,23,42,0.28)";
-      ctx.beginPath();
-      ctx.ellipse(visualX, y + 26, 22, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#2563eb";
-      ctx.beginPath();
-      ctx.arc(visualX, y - 6, 18, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.arc(visualX, y - 16, 10, 0, Math.PI * 2);
-      ctx.fill();
+    function spawnSpark(pos) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      m.position.copy(pos);
+      scene.add(m);
+      sparks.push({ mesh: m, life: 8 });
     }
 
     function gameOver(reason) {
       running = false;
-      cancelAnimationFrame(raf);
       if (score > best) {
         best = score;
-        localStorage.setItem("daneji_lane_best", best);
+        localStorage.setItem("daneji_lane_3d_best", best);
         bestEl.textContent = best;
       }
-      endMsg.textContent = `${reason} — Score: ${score}`;
-      endMsg.style.display = "block";
-      startBtn.textContent = "PLAY AGAIN";
-      overlay.style.display = "flex";
-    }
-
-    function loop() {
-      if (!running) return;
-      frame++;
-      speed = Math.min(6.2, speed + 0.0012);
-      if (frame % 150 === 0) spawnWave();
-
-      drawTrack();
-
-      // Update gates
-      const py = H - 105;
-      for (let i = gates.length - 1; i >= 0; i--) {
-        const g = gates[i];
-        g.y += speed;
-        if (!g.used && g.y + 46 > py - 18 && g.y < py + 18 && g.lane === lane) {
-          g.used = true;
-          squad = g.mul > 1 ? squad * g.mul : Math.max(1, squad + g.add);
-          squadEl.textContent = squad;
-        }
-        if (g.y > H + 60) gates.splice(i, 1);
-      }
-
-      // Update bullets
-      ctx.fillStyle = "#facc15";
-      for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.y -= 11;
-        ctx.fillRect(b.x - 3, b.y, 6, 16);
-
-        for (let j = mobs.length - 1; j >= 0; j--) {
-          const m = mobs[j];
-          const mx = m.lane === 0 ? 36 : W / 2 + 8;
-          const mw = W / 2 - 44;
-          if (b.x > mx && b.x < mx + mw && b.y < m.y + 78 && b.y > m.y) {
-            m.hp -= Math.max(1, Math.ceil(squad / 5));
-            score += 5;
-            scoreEl.textContent = score;
-            bullets.splice(i, 1);
-            if (m.hp <= 0) {
-              score += 50;
-              scoreEl.textContent = score;
-              mobs.splice(j, 1);
-            }
-            break;
-          }
-        }
-        if (b.y < -20) bullets.splice(i, 1);
-      }
-
-      // Update mobs
-      for (let i = mobs.length - 1; i >= 0; i--) {
-        const m = mobs[i];
-        m.y += speed * 0.72;
-        if (m.y + 78 > py - 20 && m.lane === lane) {
-          squad -= Math.max(3, Math.floor(m.hp / 2));
-          squadEl.textContent = Math.max(0, squad);
-          if (squad <= 0) {
-            gameOver("SQUAD WIPED OUT");
-            return;
-          }
-          mobs.splice(i, 1);
-          continue;
-        }
-        if (m.y > H + 90) mobs.splice(i, 1);
-      }
-
-      drawGates();
-      drawMobs();
-      drawPlayer();
-      raf = requestAnimationFrame(loop);
-    }
-
-    drawTrack();
-    drawPlayer();
-  </script>
-</body>
-</html>
+      msgEl.textContent = `${reason} — Score: ${score}`;
+      msgEl.style.display = "block";
+      playBtn.textContent =
