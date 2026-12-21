@@ -1,0 +1,10 @@
+{
+  "name": "Daneji Neon Rush",
+  "short_name": "Daneji Rush",
+  "start_url": "/Nawa_Game/",
+  "scope": "/Nawa_Game/",
+  "display": "standalone",
+  "background_color": "#050816",
+  "theme_color": "#050816",
+  "orientation": "portrait"
+}
