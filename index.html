@@ -8,10 +8,12 @@
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #00e5ff; color: #fff;
+      overflow: hidden; background: #00d8f5; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       touch-action: none;
     }
+    #wrap { position: relative; width: 100%; height: 100%; }
+    canvas { width: 100%; height: 100%; display: block; }
     #hud {
       position: fixed; top: 14px; left: 14px; right: 14px; z-index: 10;
       display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
@@ -20,12 +22,11 @@
       background: rgba(15, 23, 42, 0.72);
       border: 1px solid rgba(255,255,255,0.28);
       padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 13px;
-      backdrop-filter: blur(4px);
     }
     #overlay {
       position: fixed; inset: 0; z-index: 20;
-      background: rgba(0, 140, 175, 0.65);
-      backdrop-filter: blur(5px);
+      background: rgba(0, 128, 165, 0.72);
+      backdrop-filter: blur(4px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 24px;
     }
@@ -33,56 +34,291 @@
       margin: 0 0 8px; font-size: 36px; color: #fff;
       text-shadow: 0 4px 12px rgba(0,0,0,0.28);
     }
-    #overlay p {
-      margin: 4px 0; color: #f0f9ff; font-size: 15px; font-weight: 600;
-    }
-    #status { margin-top: 10px; font-size: 12px; color: #fef08a; font-weight: 700; }
+    #overlay p { margin: 4px 0; color: #f0f9ff; font-size: 15px; font-weight: 600; }
     #btn-play {
       margin-top: 20px; padding: 14px 40px; border: 0; border-radius: 999px;
       background: #facc15; color: #0f172a; font-weight: 900; font-size: 18px;
       cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.22);
     }
-    #btn-play:active { transform: scale(0.96); }
     #controls {
       position: fixed; bottom: 18px; left: 16px; right: 16px; z-index: 10;
       display: flex; gap: 14px; max-width: 420px; margin: 0 auto;
     }
     .ctrl {
       flex: 1; padding: 15px; border-radius: 16px;
-      border: 2px solid rgba(255,255,255,0.5);
+      border: 2px solid rgba(255,255,255,0.55);
       background: rgba(255,255,255,0.25); color: #fff;
-      font-size: 22px; font-weight: 900; backdrop-filter: blur(4px);
+      font-size: 22px; font-weight: 900; cursor: pointer;
     }
-    .ctrl:active { background: rgba(255,255,255,0.45); }
   </style>
 </head>
 <body>
-  <div id="hud">
-    <div class="pill">SCORE <span id="score">0</span></div>
-    <div class="pill">COINS <span id="coins">0</span></div>
-    <div class="pill">BEST <span id="best">0</span></div>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <div class="pill">SCORE <span id="score">0</span></div>
+      <div class="pill">COINS <span id="coins">0</span></div>
+      <div class="pill">BEST <span id="best">0</span></div>
+    </div>
+    <div id="overlay">
+      <h1>DANEJI BALL 3D</h1>
+      <p>Swipe or tap Left / Right to dodge red blocks &amp; collect coins.</p>
+      <p id="msg" style="color:#fef08a;font-weight:900;font-size:17px;display:none;"></p>
+      <button id="btn-play">PLAY</button>
+    </div>
+    <div id="controls">
+      <button class="ctrl" id="btn-left">◀</button>
+      <button class="ctrl" id="btn-right">▶</button>
+    </div>
   </div>
 
-  <div id="overlay">
-    <h1>DANEJI BALL 3D</h1>
-    <p>Swipe or tap Left / Right to dodge red blocks &amp; collect coins.</p>
-    <p id="msg" style="color:#fef08a;font-weight:900;font-size:17px;display:none;"></p>
-    <button id="btn-play">PLAY</button>
-    <div id="status">Loading 3D engine...</div>
-  </div>
-
-  <div id="controls">
-    <button class="ctrl" id="btn-left">◀</button>
-    <button class="ctrl" id="btn-right">▶</button>
-  </div>
-
-  <script type="module">
-    const statusEl = document.getElementById("status");
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const coinsEl = document.getElementById("coins");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const msgEl = document.getElementById("msg");
     const playBtn = document.getElementById("btn-play");
 
-    async function loadThree() {
-      const urls = [
-        "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-        "https://unpkg.com/three@0.169.0/build/three.module.js"
-      ];
-      for (
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    let best = Number(localStorage.getItem("daneji_ball_fast_best") || 0);
+    bestEl.textContent = best;
+
+    const LANES = [-1, 0, 1];
+    let lane = 1, visualLane = 1, running = false;
+    let score = 0, coins = 0, speed = 0.015, scroll = 0, frame = 0, raf = 0;
+    let items = [];
+
+    function horizonY() { return H * 0.24; }
+    function laneX(l, z) {
+      const topHalf = Math.min(W * 0.14, 58);
+      const botHalf = Math.min(W * 0.44, 185);
+      const half = topHalf + (botHalf - topHalf) * z;
+      return W / 2 + l * (half * 0.72);
+    }
+    function trackHalf(z) {
+      const topHalf = Math.min(W * 0.16, 68);
+      const botHalf = Math.min(W * 0.54, 235);
+      return topHalf + (botHalf - topHalf) * z;
+    }
+
+    function reset() {
+      lane = 1; visualLane = 1; score = 0; coins = 0;
+      speed = 0.015; scroll = 0; frame = 0; items = [];
+      scoreEl.textContent = "0"; coinsEl.textContent = "0";
+      msgEl.style.display = "none";
+      overlay.style.display = "none";
+      running = true;
+      cancelAnimationFrame(raf);
+      loop();
+    }
+
+    function shift(dir) {
+      if (!running) return;
+      lane = Math.max(0, Math.min(2, lane + dir));
+    }
+
+    document.getElementById("btn-left").addEventListener("pointerdown", e => { e.preventDefault(); shift(-1); });
+    document.getElementById("btn-right").addEventListener("pointerdown", e => { e.preventDefault(); shift(1); });
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft" || e.key === "a") shift(-1);
+      if (e.key === "ArrowRight" || e.key === "d") shift(1);
+    });
+
+    let sx = 0;
+    canvas.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+    canvas.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - sx;
+      if (Math.abs(dx) > 22) shift(dx < 0 ? -1 : 1);
+    }, { passive: true });
+
+    playBtn.addEventListener("click", reset);
+
+    function spawn() {
+      const interval = Math.max(22, Math.floor(50 - speed * 1100));
+      if (frame % interval === 0) {
+        const obsLane = LANES[Math.floor(Math.random() * 3)];
+        items.push({ type: "obs", lane: obsLane, z: 0.02 });
+        if (Math.random() < 0.85) {
+          const other = LANES.filter(l => l !== obsLane);
+          const coinLane = other[Math.floor(Math.random() * other.length)];
+          items.push({ type: "coin", lane: coinLane, z: 0.01 });
+        }
+      }
+    }
+
+    function drawScene() {
+      const hy = horizonY();
+      const sky = ctx.createLinearGradient(0, 0, 0, hy);
+      sky.addColorStop(0, "#00d8f5");
+      sky.addColorStop(1, "#5ce6ff");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, hy);
+
+      ctx.fillStyle = "#18c4e0";
+      ctx.fillRect(0, hy, W, H - hy);
+
+      // Speed lines
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 6; i++) {
+        const side = i < 3 ? 0 : W;
+        const y0 = hy * (0.15 + (i % 3) * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(side, y0);
+        ctx.lineTo(W * 0.5 + (side === 0 ? -90 : 90), hy * 0.92);
+        ctx.stroke();
+      }
+
+      // Golden 3D track
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - trackHalf(0), hy);
+      ctx.lineTo(W / 2 + trackHalf(0), hy);
+      ctx.lineTo(W / 2 + trackHalf(1), H);
+      ctx.lineTo(W / 2 - trackHalf(1), H);
+      ctx.closePath();
+      ctx.fillStyle = "#f4c96b";
+      ctx.fill();
+
+      // Track depth stripes
+      ctx.strokeStyle = "rgba(180, 125, 35, 0.28)";
+      for (let i = 0; i < 14; i++) {
+        const z = ((i / 14) + (scroll % (1 / 14))) % 1;
+        const y = hy + (H - hy) * (z * z);
+        const h = trackHalf(z);
+        ctx.lineWidth = 1 + z * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - h, y);
+        ctx.lineTo(W / 2 + h, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawItem(it) {
+      const z = it.z;
+      const y = horizonY() + (H - horizonY()) * (z * z);
+      const x = laneX(it.lane, z);
+      const s = 0.22 + z * 1.15;
+
+      if (it.type === "coin") {
+        const r = 16 * s;
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        ctx.beginPath();
+        ctx.ellipse(x, y + 6 * s, r * 0.9, r * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffd600";
+        ctx.beginPath();
+        ctx.arc(x, y - 16 * s, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff59d";
+        ctx.lineWidth = 2.5 * s;
+        ctx.stroke();
+        return;
+      }
+
+      const w = 78 * s;
+      const h = 46 * s;
+      const d = 28 * s;
+      // Top face
+      ctx.fillStyle = "#ff7975";
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h - d, w, d + 10 * s, 6 * s);
+      ctx.fill();
+      // Front face
+      ctx.fillStyle = "#ef5350";
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h, w, h, 7 * s);
+      ctx.fill();
+    }
+
+    function drawBall() {
+      visualLane += (lane - visualLane) * 0.24;
+      const z = 0.88;
+      const x = laneX(visualLane, z);
+      const y = horizonY() + (H - horizonY()) * (z * z) - 26;
+      const r = 27;
+
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + r + 4, r * 1.05, r * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // White 3D-shaded ball
+      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.7, "#e2e8f0");
+      g.addColorStop(1, "#94a3b8");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function gameOver() {
+      running = false;
+      cancelAnimationFrame(raf);
+      if (score > best) {
+        best = score;
+        localStorage.setItem("daneji_ball_fast_best", best);
+        bestEl.textContent = best;
+      }
+      msgEl.textContent = `GAME OVER — Score: ${score} | Coins: ${coins}`;
+      msgEl.style.display = "block";
+      playBtn.textContent = "PLAY AGAIN";
+      overlay.style.display = "flex";
+    }
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      scroll += speed;
+      if (frame % 260 === 0 && speed < 0.03) speed += 0.0012;
+      if (frame % 5 === 0) { score++; scoreEl.textContent = score; }
+
+      spawn();
+      drawScene();
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.z += speed;
+        if (it.z > 0.80 && it.z < 0.98 && it.lane === lane) {
+          if (it.type === "coin") {
+            coins++;
+            score += 25;
+            coinsEl.textContent = coins;
+            scoreEl.textContent = score;
+            items.splice(i, 1);
+            continue;
+          } else {
+            gameOver();
+            return;
+          }
+        }
+        if (it.z > 1.25) items.splice(i, 1);
+      }
+
+      items.sort((a, b) => a.z - b.z).forEach(drawItem);
+      drawBall();
+      raf = requestAnimationFrame(loop);
+    }
+
+    drawScene();
+    drawBall();
+  </script>
+</body>
+</html>
