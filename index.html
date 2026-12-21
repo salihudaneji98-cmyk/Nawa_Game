@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Daneji Lane Shooter 3D</title>
+  <title>Daneji Ball 3D</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #0b1220; color: #fff;
+      overflow: hidden; background: #00e5ff; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       touch-action: none;
     }
@@ -17,56 +17,67 @@
       display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(255,255,255,0.2);
-      padding: 7px 12px; border-radius: 999px; font-weight: 800; font-size: 13px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 13px;
+      backdrop-filter: blur(4px);
     }
     #overlay {
       position: fixed; inset: 0; z-index: 20;
-      background: rgba(7, 11, 20, 0.9);
+      background: rgba(0, 140, 175, 0.65);
+      backdrop-filter: blur(5px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 24px;
     }
-    #overlay h1 { margin: 0 0 8px; font-size: 32px; color: #38bdf8; }
-    #overlay p { margin: 4px 0; color: #cbd5e1; font-size: 14px; }
-    #err { margin-top: 10px; color: #fca5a5; font-size: 12px; max-width: 340px; word-break: break-word; }
-    #btn-play {
-      margin-top: 18px; padding: 14px 36px; border: 0; border-radius: 999px;
-      background: #22c55e; color: #05130a; font-weight: 900; font-size: 17px; cursor: pointer;
+    #overlay h1 {
+      margin: 0 0 8px; font-size: 36px; color: #fff;
+      text-shadow: 0 4px 12px rgba(0,0,0,0.28);
     }
+    #overlay p {
+      margin: 4px 0; color: #f0f9ff; font-size: 15px; font-weight: 600;
+    }
+    #status { margin-top: 10px; font-size: 12px; color: #fef08a; font-weight: 700; }
+    #btn-play {
+      margin-top: 20px; padding: 14px 40px; border: 0; border-radius: 999px;
+      background: #facc15; color: #0f172a; font-weight: 900; font-size: 18px;
+      cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+    }
+    #btn-play:active { transform: scale(0.96); }
     #controls {
-      position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 10;
-      display: flex; gap: 12px; max-width: 440px; margin: 0 auto;
+      position: fixed; bottom: 18px; left: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 14px; max-width: 420px; margin: 0 auto;
     }
     .ctrl {
-      flex: 1; padding: 14px; border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(22, 34, 56, 0.88); color: #fff; font-size: 18px; font-weight: 800;
+      flex: 1; padding: 15px; border-radius: 16px;
+      border: 2px solid rgba(255,255,255,0.5);
+      background: rgba(255,255,255,0.25); color: #fff;
+      font-size: 22px; font-weight: 900; backdrop-filter: blur(4px);
     }
+    .ctrl:active { background: rgba(255,255,255,0.45); }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div class="pill">SQUAD <span id="squad">1</span></div>
     <div class="pill">SCORE <span id="score">0</span></div>
+    <div class="pill">COINS <span id="coins">0</span></div>
     <div class="pill">BEST <span id="best">0</span></div>
   </div>
 
   <div id="overlay">
-    <h1>PICK YOUR LANE 3D</h1>
-    <p>Switch lanes to grab power gates &amp; shoot incoming red mobs.</p>
-    <p id="msg" style="color:#facc15;font-weight:800;display:none;"></p>
+    <h1>DANEJI BALL 3D</h1>
+    <p>Swipe or tap Left / Right to dodge red blocks &amp; collect coins.</p>
+    <p id="msg" style="color:#fef08a;font-weight:900;font-size:17px;display:none;"></p>
     <button id="btn-play">PLAY</button>
-    <div id="err">Loading 3D engine...</div>
+    <div id="status">Loading 3D engine...</div>
   </div>
 
   <div id="controls">
-    <button class="ctrl" id="btn-left">◀ LEFT</button>
-    <button class="ctrl" id="btn-right">RIGHT ▶</button>
+    <button class="ctrl" id="btn-left">◀</button>
+    <button class="ctrl" id="btn-right">▶</button>
   </div>
 
   <script type="module">
-    const errEl = document.getElementById("err");
+    const statusEl = document.getElementById("status");
     const playBtn = document.getElementById("btn-play");
 
     async function loadThree() {
@@ -74,326 +85,4 @@
         "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
         "https://unpkg.com/three@0.169.0/build/three.module.js"
       ];
-      for (const u of urls) {
-        try {
-          return await import(u);
-        } catch (_) {}
-      }
-      throw new Error("Could not load Three.js CDN");
-    }
-
-    let THREE;
-    try {
-      THREE = await loadThree();
-      errEl.textContent = "3D Ready";
-    } catch (e) {
-      errEl.textContent = "Error: " + e.message;
-      throw e;
-    }
-
-    const LANES = [-2.4, 2.4];
-    const squadEl = document.getElementById("squad");
-    const scoreEl = document.getElementById("score");
-    const bestEl = document.getElementById("best");
-    const overlay = document.getElementById("overlay");
-    const msgEl = document.getElementById("msg");
-
-    let best = Number(localStorage.getItem("daneji_lane_3d_best") || 0);
-    bestEl.textContent = best;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x94a3b8);
-    scene.fog = new THREE.Fog(0x94a3b8, 28, 95);
-
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 140);
-    camera.position.set(0, 10.5, 13);
-    camera.lookAt(0, 0.5, -14);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.35));
-    const dir = new THREE.DirectionalLight(0xfffbeb, 1.25);
-    dir.position.set(8, 20, 10);
-    scene.add(dir);
-
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(9.6, 0.5, 150),
-      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
-    );
-    deck.position.set(0, -0.25, -55);
-    scene.add(deck);
-
-    const leftWall = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 2.2, 150),
-      new THREE.MeshStandardMaterial({ color: 0xb45309 })
-    );
-    leftWall.position.set(-5.3, 0.9, -55);
-    const rightWall = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 2.2, 150),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb })
-    );
-    rightWall.position.set(5.3, 0.9, -55);
-    scene.add(leftWall, rightWall);
-
-    const divider = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.08, 150),
-      new THREE.MeshStandardMaterial({ color: 0x475569 })
-    );
-    divider.position.set(0, 0.04, -55);
-    scene.add(divider);
-
-    const player = new THREE.Group();
-    const heroBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.65, 1.5, 10),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb })
-    );
-    heroBody.position.y = 0.85;
-    const heroHelmet = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 0.6, 0.85),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
-    );
-    heroHelmet.position.y = 1.85;
-    player.add(heroBody, heroHelmet);
-    player.position.set(LANES[0], 0, 2.5);
-    scene.add(player);
-
-    const bulletGeo = new THREE.BoxGeometry(0.28, 0.28, 0.9);
-    const bulletMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-
-    const soldierGeo = new THREE.BoxGeometry(0.65, 1.2, 0.65);
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
-
-    let running = false, lane = 0, squad = 1, score = 0;
-    let speed = 0.36, fireCooldown = 0, waveTimer = 0;
-    const bullets = [], mobs = [], gates = [], sparks = [];
-
-    function clearAll() {
-      [...bullets, ...mobs, ...gates, ...sparks].forEach(o => scene.remove(o.mesh || o));
-      bullets.length = 0; mobs.length = 0; gates.length = 0; sparks.length = 0;
-    }
-
-    function resetGame() {
-      clearAll();
-      lane = 0; squad = 1; score = 0; speed = 0.36; fireCooldown = 0; waveTimer = 0;
-      player.position.x = LANES[0];
-      squadEl.textContent = "1"; scoreEl.textContent = "0";
-      msgEl.style.display = "none";
-      overlay.style.display = "none";
-      running = true;
-    }
-
-    function setLane(l) {
-      if (!running) return;
-      lane = Math.max(0, Math.min(1, l));
-    }
-
-    document.getElementById("btn-left").addEventListener("pointerdown", e => { e.preventDefault(); setLane(0); });
-    document.getElementById("btn-right").addEventListener("pointerdown", e => { e.preventDefault(); setLane(1); });
-    window.addEventListener("keydown", e => {
-      if (e.key === "ArrowLeft" || e.key === "a") setLane(0);
-      if (e.key === "ArrowRight" || e.key === "d") setLane(1);
-    });
-
-    let sx = 0;
-    window.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
-    window.addEventListener("touchend", e => {
-      const dx = e.changedTouches[0].clientX - sx;
-      if (Math.abs(dx) > 22) setLane(dx < 0 ? 0 : 1);
-    }, { passive: true });
-
-    playBtn.addEventListener("click", resetGame);
-
-    function createGateMesh(laneIdx, good) {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(3.8, 2.2, 0.35),
-        new THREE.MeshStandardMaterial({
-          color: good ? 0x2563eb : 0xdc2626,
-          transparent: true,
-          opacity: 0.65
-        })
-      );
-      mesh.position.set(LANES[laneIdx], 1.15, -72);
-      scene.add(mesh);
-      return mesh;
-    }
-
-    function spawnMobGroup(laneIdx, count) {
-      const group = new THREE.Group();
-      const visible = Math.min(18, Math.max(4, Math.ceil(count / 2)));
-      for (let i = 0; i < visible; i++) {
-        const s = new THREE.Mesh(soldierGeo, redMat);
-        const col = (i % 3) - 1;
-        const row = Math.floor(i / 3);
-        s.position.set(col * 0.95, 0.65, -row * 1.15);
-        group.add(s);
-      }
-      group.position.set(LANES[laneIdx], 0, -82);
-      scene.add(group);
-      mobs.push({ lane: laneIdx, hp: count, mesh: group });
-    }
-
-    function spawnWave() {
-      const ops = [
-        { add: 6, mul: 1, good: true },
-        { add: 0, mul: 2, good: true },
-        { add: 10, mul: 1, good: true },
-        { add: -3, mul: 1, good: false }
-      ];
-      const g0 = ops[Math.floor(Math.random() * ops.length)];
-      const g1 = ops[Math.floor(Math.random() * (ops.length - 1))];
-      gates.push({ lane: 0, ...g0, used: false, mesh: createGateMesh(0, g0.good) });
-      gates.push({ lane: 1, ...g1, used: false, mesh: createGateMesh(1, g1.good) });
-
-      const mobLane = Math.random() < 0.5 ? 0 : 1;
-      const hp = Math.max(12, Math.floor(16 + score * 0.08));
-      spawnMobGroup(mobLane, hp);
-    }
-
-    function spawnSpark(pos) {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.6, 0.6, 0.6),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
-      m.position.copy(pos);
-      scene.add(m);
-      sparks.push({ mesh: m, life: 8 });
-    }
-
-    function gameOver(reason) {
-      running = false;
-      if (score > best) {
-        best = score;
-        localStorage.setItem("daneji_lane_3d_best", best);
-        bestEl.textContent = best;
-      }
-      msgEl.textContent = `${reason} — Score: ${score}`;
-      msgEl.style.display = "block";
-      playBtn.textContent = "PLAY AGAIN";
-      overlay.style.display = "flex";
-    }
-
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    function animate() {
-      requestAnimationFrame(animate);
-
-      if (running) {
-        speed = Math.min(0.85, speed + 0.00014);
-        player.position.x += (LANES[lane] - player.position.x) * 0.22;
-
-        fireCooldown--;
-        if (fireCooldown <= 0) {
-          fireCooldown = Math.max(4, 12 - Math.floor(squad / 5));
-          const b = new THREE.Mesh(bulletGeo, bulletMat);
-          b.position.set(player.position.x, 1.3, 1.4);
-          scene.add(b);
-          bullets.push(b);
-        }
-
-        waveTimer += speed;
-        if (waveTimer > 28) {
-          waveTimer = 0;
-          spawnWave();
-        }
-
-        for (let i = gates.length - 1; i >= 0; i--) {
-          const g = gates[i];
-          g.mesh.position.z += speed;
-          if (!g.used && g.mesh.position.z > 1.3 && g.mesh.position.z < 3.5 && g.lane === lane) {
-            g.used = true;
-            squad = g.mul > 1 ? squad * g.mul : Math.max(1, squad + g.add);
-            squadEl.textContent = squad;
-            scene.remove(g.mesh);
-            gates.splice(i, 1);
-            continue;
-          }
-          if (g.mesh.position.z > 14) {
-            scene.remove(g.mesh);
-            gates.splice(i, 1);
-          }
-        }
-
-        for (let i = bullets.length - 1; i >= 0; i--) {
-          const b = bullets[i];
-          b.position.z -= 1.8;
-          let hit = false;
-
-          for (let j = mobs.length - 1; j >= 0; j--) {
-            const m = mobs[j];
-            if (Math.abs(b.position.x - m.mesh.position.x) < 2.2 && Math.abs(b.position.z - m.mesh.position.z) < 4.5) {
-              const dmg = Math.max(1, Math.ceil(squad / 4));
-              m.hp -= dmg;
-              score += 5;
-              scoreEl.textContent = score;
-              spawnSpark(b.position);
-              hit = true;
-
-              if (m.mesh.children.length > 1 && Math.random() < 0.45) {
-                const last = m.mesh.children.pop();
-                m.mesh.remove(last);
-              }
-              if (m.hp <= 0) {
-                score += 60;
-                scoreEl.textContent = score;
-                scene.remove(m.mesh);
-                mobs.splice(j, 1);
-              }
-              break;
-            }
-          }
-
-          if (hit || b.position.z < -95) {
-            scene.remove(b);
-            bullets.splice(i, 1);
-          }
-        }
-
-        for (let i = mobs.length - 1; i >= 0; i--) {
-          const m = mobs[i];
-          m.mesh.position.z += speed * 0.85;
-          m.mesh.children.forEach((s, idx) => {
-            s.position.y = 0.65 + Math.abs(Math.sin(performance.now() * 0.012 + idx)) * 0.16;
-          });
-
-          if (m.mesh.position.z > 1.2 && m.lane === lane) {
-            squad -= Math.max(4, Math.floor(m.hp / 2));
-            squadEl.textContent = Math.max(0, squad);
-            scene.remove(m.mesh);
-            mobs.splice(i, 1);
-            if (squad <= 0) {
-              gameOver("SQUAD WIPED OUT");
-              break;
-            }
-            continue;
-          }
-          if (m.mesh.position.z > 16) {
-            scene.remove(m.mesh);
-            mobs.splice(i, 1);
-          }
-        }
-
-        for (let i = sparks.length - 1; i >= 0; i--) {
-          const sp = sparks[i];
-          sp.life--;
-          sp.mesh.scale.multiplyScalar(1.12);
-          if (sp.life <= 0) {
-            scene.remove(sp.mesh);
-            sparks.splice(i, 1);
-          }
-        }
-      }
-
-      renderer.render(scene, camera);
-    }
-
-    animate();
-  </script>
-</body>
-</html>
+      for (
