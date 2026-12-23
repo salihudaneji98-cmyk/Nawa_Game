@@ -3,21 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Daneji Mini-Bank Ledger Demo</title>
+  <title>Daneji Mini-Bank Ledger</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
-    .container { max-width: 520px; margin: 0 auto; }
+    .container { max-width: 540px; margin: 0 auto; }
     h1 { font-size: 22px; margin: 0 0 4px; color: #facc15; }
-    p.sub { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
-    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    p.sub { margin: 0 0 14px; font-size: 13px; color: #94a3b8; line-height: 1.4; }
+    .banner {
+      background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fde68a; border-radius: 10px; padding: 10px 12px; font-size: 12px; margin-bottom: 14px;
+    }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
     .card {
       background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px;
     }
     .card .label { font-size: 12px; color: #94a3b8; }
     .card .bal { font-size: 20px; font-weight: 800; color: #4ade80; margin-top: 4px; }
     .panel {
-      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 16px;
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 14px;
     }
     label { display: block; font-size: 12px; color: #cbd5e1; margin: 8px 0 4px; }
     select, input {
@@ -31,21 +35,26 @@
     .dep { background: #22c55e; color: #052e16; }
     .wit { background: #ef4444; color: #fff; }
     .trf { background: #eab308; color: #0f172a; }
-    #msg { margin-top: 10px; font-size: 13px; min-height: 18px; }
+    .ext { width: 100%; margin-top: 10px; background: #38bdf8; color: #082f49; }
+    #msg { margin-top: 10px; font-size: 13px; min-height: 18px; line-height: 1.4; }
     .log {
-      max-height: 220px; overflow-y: auto; font-size: 12px; border-top: 1px solid #334155; padding-top: 8px;
+      max-height: 240px; overflow-y: auto; font-size: 12px; border-top: 1px solid #334155; padding-top: 8px;
     }
     .row {
-      display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #0f172a;
+      display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #0f172a;
     }
     .row .type { font-weight: 700; }
-    .row .time { color: #64748b; font-size: 11px; }
+    .row .time { color: #94a3b8; font-size: 11px; margin-top: 2px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Daneji Mini-Bank (Demo)</h1>
-    <p class="sub">Koyon yadda ledger da audit log ke aiki a cikin browser.</p>
+    <h1>Daneji Mini-Bank</h1>
+    <p class="sub">Local ledger and simulated external bank transfer tester.</p>
+
+    <div class="banner">
+      SIMULATION ONLY: No real funds, live bank APIs, PINs, or OTPs are used.
+    </div>
 
     <div class="cards">
       <div class="card">
@@ -59,25 +68,39 @@
     </div>
 
     <div class="panel">
-      <label for="acct">Zaɓi Asusu (Account)</label>
+      <label for="acct">Source Account</label>
       <select id="acct">
         <option value="main">Main Account (ACC-001)</option>
         <option value="sav">Savings (ACC-002)</option>
       </select>
 
-      <label for="amt">Adadin Kuɗi (₦)</label>
-      <input id="amt" type="number" min="1" placeholder="Misali: 5000" />
+      <label for="amt">Amount (₦)</label>
+      <input id="amt" type="number" min="1" placeholder="Example: 5000" />
 
       <div class="btns">
         <button class="dep" onclick="doTx('deposit')">Deposit</button>
         <button class="wit" onclick="doTx('withdraw')">Withdraw</button>
-        <button class="trf" onclick="doTx('transfer')">Transfer</button>
+        <button class="trf" onclick="doTx('transfer')">Internal Transfer</button>
       </div>
+
+      <hr style="border:none;border-top:1px solid #334155;margin:14px 0 6px;" />
+
+      <label for="bank">Destination Bank (Simulated)</label>
+      <select id="bank">
+        <option value="GTBank">GTBank</option>
+        <option value="Sterling Bank">Sterling Bank</option>
+        <option value="First Bank">First Bank</option>
+      </select>
+
+      <label for="destAcct">Destination Account Number (Test)</label>
+      <input id="destAcct" type="text" inputmode="numeric" maxlength="10" placeholder="Example: 0123456789" />
+
+      <button class="ext" onclick="simulateExternalTransfer()">Simulate Transfer to Bank</button>
       <div id="msg"></div>
     </div>
 
     <div class="panel">
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px;">Audit Log (Tarihin Ma'amaloli)</div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:6px;">Audit Log</div>
       <div class="log" id="log"></div>
     </div>
   </div>
@@ -95,14 +118,14 @@
       document.getElementById('bal-sav').textContent = fmt(accounts.sav);
       const logEl = document.getElementById('log');
       if (ledger.length === 0) {
-        logEl.innerHTML = '<div style="color:#64748b;">Babu ma\'amala har yanzu.</div>';
+        logEl.innerHTML = '<div style="color:#64748b;">No transactions yet.</div>';
         return;
       }
       logEl.innerHTML = ledger.slice().reverse().map(tx => `
         <div class="row">
           <div>
             <div class="type">${tx.label}</div>
-            <div class="time">${tx.time}</div>
+            <div class="time">${tx.meta}</div>
           </div>
           <div style="text-align:right;font-weight:700;color:${tx.color};">${tx.amountStr}</div>
         </div>
@@ -119,35 +142,66 @@
       const acct = document.getElementById('acct').value;
       const amt = Number(document.getElementById('amt').value);
       if (!amt || amt <= 0) {
-        setMsg('Shigar da adadin kuɗi da ya wuce 0.', false);
+        setMsg('Enter a valid amount greater than 0.', false);
         return;
       }
       const time = new Date().toLocaleTimeString();
 
       if (type === 'deposit') {
         accounts[acct] += amt;
-        ledger.push({ label: `DEPOSIT → ${acct.toUpperCase()}`, amountStr: '+' + fmt(amt), color: '#4ade80', time });
-        setMsg(`An saka ${fmt(amt)} a ${acct.toUpperCase()}.`, true);
+        ledger.push({ label: `DEPOSIT → ${acct.toUpperCase()}`, amountStr: '+' + fmt(amt), color: '#4ade80', meta: `Settled • ${time}` });
+        setMsg(`Deposited ${fmt(amt)} into ${acct.toUpperCase()}.`, true);
       } else if (type === 'withdraw') {
         if (accounts[acct] < amt) {
-          setMsg('Kuskure: Kuɗin asusu bai isa ba (Insufficient funds).', false);
+          setMsg('Error: Insufficient funds.', false);
           return;
         }
         accounts[acct] -= amt;
-        ledger.push({ label: `WITHDRAW ← ${acct.toUpperCase()}`, amountStr: '-' + fmt(amt), color: '#f87171', time });
-        setMsg(`An cire ${fmt(amt)} daga ${acct.toUpperCase()}.`, true);
+        ledger.push({ label: `WITHDRAW ← ${acct.toUpperCase()}`, amountStr: '-' + fmt(amt), color: '#f87171', meta: `Settled • ${time}` });
+        setMsg(`Withdrew ${fmt(amt)} from ${acct.toUpperCase()}.`, true);
       } else if (type === 'transfer') {
         const to = acct === 'main' ? 'sav' : 'main';
         if (accounts[acct] < amt) {
-          setMsg('Kuskure: Kuɗin asusu bai isa ba don tura kuɗi.', false);
+          setMsg('Error: Insufficient funds for internal transfer.', false);
           return;
         }
         accounts[acct] -= amt;
         accounts[to] += amt;
-        ledger.push({ label: `TRANSFER ${acct.toUpperCase()} → ${to.toUpperCase()}`, amountStr: fmt(amt), color: '#facc15', time });
-        setMsg(`An tura ${fmt(amt)} zuwa ${to.toUpperCase()}.`, true);
+        ledger.push({ label: `TRANSFER ${acct.toUpperCase()} → ${to.toUpperCase()}`, amountStr: fmt(amt), color: '#facc15', meta: `Settled • ${time}` });
+        setMsg(`Transferred ${fmt(amt)} to ${to.toUpperCase()}.`, true);
       }
 
+      document.getElementById('amt').value = '';
+      render();
+    }
+
+    function simulateExternalTransfer() {
+      const acct = document.getElementById('acct').value;
+      const amt = Number(document.getElementById('amt').value);
+      const bank = document.getElementById('bank').value;
+      const destAcct = document.getElementById('destAcct').value.trim() || '0000000000';
+
+      if (!amt || amt <= 0) {
+        setMsg('Enter a valid amount greater than 0.', false);
+        return;
+      }
+      if (accounts[acct] < amt) {
+        setMsg('Error: Insufficient funds for simulated bank transfer.', false);
+        return;
+      }
+
+      const ref = 'SIM-' + Math.floor(100000 + Math.random() * 900000);
+      const time = new Date().toLocaleTimeString();
+      accounts[acct] -= amt;
+
+      ledger.push({
+        label: `SIM OUT → ${bank} (${destAcct})`,
+        amountStr: '-' + fmt(amt),
+        color: '#38bdf8',
+        meta: `Ref: ${ref} • Simulated Settled • ${time}`
+      });
+
+      setMsg(`Simulated transfer of ${fmt(amt)} to ${bank} (${destAcct}) complete. Ref: ${ref}`, true);
       document.getElementById('amt').value = '';
       render();
     }
