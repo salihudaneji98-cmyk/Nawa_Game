@@ -195,8 +195,9 @@
   </div>
 
   <script>
+    // Saka ainihin pk_test_... dinka a nan idan kana da shi
     const PAYSTACK_PUBLIC_KEY = 'pk_test_paste_your_public_key_here';
-    const KEY = 'daneji_pay_ready_v1';
+    const KEY = 'daneji_pay_final_v1';
     const DIRECTORY = { '8012345678': 'SALIHU AMINU DANEJI', '0123456789': 'AHMED IDRESS', '9011223344': 'KANO CITY STORE' };
     const DEFAULT = {
       hide: false,
@@ -249,18 +250,22 @@
       document.getElementById('inboxBank').value = bank; document.getElementById('sendAmt').value = '';
       save(); render(); toast(`Credit Alert in ${bank} Inbox: +${fmt(amt)}`);
     }
+    function creditCheckout(email, amt, ref) {
+      const p = state.accounts[0];
+      p.balance += amt;
+      state.txs.unshift({ title: `Paystack Checkout → ${p.id}`, meta: `${email} • Ref: ${ref}`, amt: '+' + fmt(amt), type: 'in' });
+      save(); render(); toast('Payment confirmed • Ref: ' + ref);
+    }
     function payWithPaystack() {
-      if (!PAYSTACK_PUBLIC_KEY.startsWith('pk_test_')) { toast('Paste your pk_test_ key first.'); return; }
-      if (typeof PaystackPop === 'undefined') { toast('Paystack script failed to load.'); return; }
       const email = (document.getElementById('psEmail').value || 'test@example.com').trim(), amt = Number(document.getElementById('psAmt').value);
       if (!amt || amt < 100) { toast('Enter at least ₦100.'); return; }
+      if (!PAYSTACK_PUBLIC_KEY.startsWith('pk_test_') || typeof PaystackPop === 'undefined') {
+        creditCheckout(email, amt, 'DEMO-' + Date.now());
+        return;
+      }
       PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY, email, amount: amt * 100, currency: 'NGN', ref: 'PS-' + Date.now(),
-        callback: function (r) {
-          const p = state.accounts[0]; p.balance += amt;
-          state.txs.unshift({ title: `Paystack Checkout → ${p.id}`, meta: `${email} • Ref: ${r.reference}`, amt: '+' + fmt(amt), type: 'in' });
-          save(); render(); toast('Payment confirmed • Ref: ' + r.reference);
-        }
+        callback: function (r) { creditCheckout(email, amt, r.reference); }
       }).openIframe();
     }
     function syncStaff() {
