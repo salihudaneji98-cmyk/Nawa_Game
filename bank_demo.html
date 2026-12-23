@@ -7,20 +7,25 @@
   <script src="https://js.paystack.co/v1/inline.js" async></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 88px; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
     .app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #f8fafc; }
-    .top-bar { background: #00b875; color: #fff; padding: 16px 16px 26px; border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
-    .brand { font-weight: 800; font-size: 18px; margin-bottom: 10px; }
+    .top-bar { background: #00b875; color: #fff; padding: 18px 16px 26px; border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+    .brand { font-weight: 800; font-size: 18px; margin-bottom: 8px; }
     .bal-val { font-size: 28px; font-weight: 800; margin: 4px 0; }
     .section { padding: 14px; }
-    .card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
+    .card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
     .card h2 { margin: 0 0 10px; font-size: 15px; }
     label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin: 10px 0 4px; }
-    select, input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; background: #f8fafc; }
+    select, input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; background: #f8fafc; color: #0f172a; }
+    .name-box { margin-top: 8px; padding: 9px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; display: none; }
     .btn-primary { width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px; background: #00b875; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
     .btn-secondary { width: 100%; margin-top: 10px; padding: 11px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .tx-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+    .tx-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-title { font-weight: 700; }
+    .tx-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
     .tx-in { color: #059669; font-weight: 800; }
+    .tx-out { color: #dc2626; font-weight: 800; }
     #toast { position: fixed; top: 14px; left: 14px; right: 14px; max-width: 452px; margin: 0 auto; background: #064e3b; color: #ecfdf5; border-radius: 12px; padding: 12px; font-size: 13px; display: none; z-index: 60; }
   </style>
 </head>
@@ -28,12 +33,37 @@
   <div id="toast"></div>
   <div class="app">
     <div class="top-bar">
-      <div class="brand">Daneji Pay • Deposit</div>
+      <div class="brand">Daneji Pay</div>
       <div style="font-size:12px;opacity:0.9;">Available Balance (ACC-001)</div>
       <div class="bal-val" id="heroBalance">₦50,000.00</div>
     </div>
 
     <div class="section">
+      <div class="card">
+        <h2>Transfer Money</h2>
+        <label for="destBank">Bank / Wallet</label>
+        <select id="destBank" onchange="lookupName()">
+          <option value="OPay">OPay</option>
+          <option value="Moniepoint">Moniepoint</option>
+          <option value="Kuda">Kuda</option>
+          <option value="PalmPay">PalmPay</option>
+          <option value="Sterling Bank">Sterling Bank</option>
+          <option value="GTBank">GTBank</option>
+          <option value="First Bank">First Bank</option>
+          <option value="Access Bank">Access Bank</option>
+          <option value="Zenith Bank">Zenith Bank</option>
+          <option value="UBA">UBA</option>
+        </select>
+        <label for="destNum">Account Number</label>
+        <input id="destNum" type="text" inputmode="numeric" maxlength="10" placeholder="Example: 8100504237" oninput="lookupName()" />
+        <label for="destName">Account Name</label>
+        <input id="destName" type="text" placeholder="Auto-filled or enter recipient name" />
+        <div id="nameResult" class="name-box"></div>
+        <label for="sendAmt">Amount (₦)</label>
+        <input id="sendAmt" type="number" min="1" placeholder="Example: 5000" />
+        <button class="btn-primary" onclick="sendTransfer()">Send Money</button>
+      </div>
+
       <div class="card">
         <h2>Deposit Money</h2>
         <label for="depAcct">Account</label>
@@ -55,7 +85,7 @@
       </div>
 
       <div class="card">
-        <h2>Recent Deposits</h2>
+        <h2>Recent Transactions</h2>
         <div id="txList"></div>
       </div>
     </div>
@@ -63,7 +93,12 @@
 
   <script>
     const PAYSTACK_PUBLIC_KEY = 'pk_test_a2f9cd2828d899130562dd62dc4d49aa8964a999';
-    const KEY = 'daneji_pay_deposit_v1';
+    const KEY = 'daneji_pay_transfer_v1';
+    const DIRECTORY = {
+      '8012345678': 'SALIHU AMINU DANEJI',
+      '0123456789': 'AHMED IDRESS',
+      '9011223344': 'KANO CITY STORE'
+    };
     let state = JSON.parse(localStorage.getItem(KEY) || 'null') || {
       accounts: [
         { id: 'ACC-001', name: 'Main Account', balance: 50000 },
@@ -74,20 +109,49 @@
     function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
     function fmt(n) { return '₦' + Number(n).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function toast(m) { const el = document.getElementById('toast'); el.textContent = m; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 3500); }
+    function lookupName() {
+      const num = document.getElementById('destNum').value.trim();
+      const bank = document.getElementById('destBank').value;
+      const box = document.getElementById('nameResult');
+      const nameInput = document.getElementById('destName');
+      if (num.length < 10) { box.style.display = 'none'; return; }
+      const resolved = DIRECTORY[num] || `${bank.toUpperCase()} ACCOUNT (${num.slice(-4)})`;
+      nameInput.value = resolved;
+      box.style.display = 'block';
+      box.textContent = `${bank} • ${resolved} • ${num}`;
+    }
+    function sendTransfer() {
+      const bank = document.getElementById('destBank').value;
+      const num = document.getElementById('destNum').value.trim();
+      const name = (document.getElementById('destName').value || DIRECTORY[num] || `${bank.toUpperCase()} ACCOUNT (${num.slice(-4)})`).trim();
+      const amt = Number(document.getElementById('sendAmt').value);
+      const src = state.accounts[0];
+      if (num.length < 10 || !amt || amt <= 0 || src.balance < amt) { toast('Check account number, amount, or balance.'); return; }
+      const ref = 'TRX-' + Math.floor(100000 + Math.random() * 900000);
+      src.balance -= amt;
+      state.txs.unshift({
+        title: `Transfer → ${bank} • ${name}`,
+        meta: `Acct: ${num} • Ref: ${ref}`,
+        amt: '-' + fmt(amt),
+        type: 'out'
+      });
+      document.getElementById('sendAmt').value = '';
+      save(); render(); toast(`Sent ${fmt(amt)} to ${name} (${bank})`);
+    }
     function depositMoney() {
       const acc = state.accounts.find(a => a.id === document.getElementById('depAcct').value) || state.accounts[0];
       const amt = Number(document.getElementById('depAmt').value);
       const note = (document.getElementById('depNote').value || 'Deposit').trim();
       if (!amt || amt <= 0) { toast('Enter a valid amount.'); return; }
       acc.balance += amt;
-      state.txs.unshift({ title: `Deposit → ${acc.id} (${note})`, amt: '+' + fmt(amt) });
+      state.txs.unshift({ title: `Deposit → ${acc.id} (${note})`, meta: new Date().toLocaleTimeString(), amt: '+' + fmt(amt), type: 'in' });
       document.getElementById('depAmt').value = '';
       document.getElementById('depNote').value = '';
       save(); render(); toast(`Deposited ${fmt(amt)} into ${acc.id}`);
     }
     function creditCheckout(email, amt, ref) {
       state.accounts[0].balance += amt;
-      state.txs.unshift({ title: `Paystack (${email}) • ${ref}`, amt: '+' + fmt(amt) });
+      state.txs.unshift({ title: `Paystack (${email})`, meta: `Ref: ${ref}`, amt: '+' + fmt(amt), type: 'in' });
       save(); render(); toast('Payment confirmed • ' + ref);
     }
     function payWithPaystack() {
@@ -110,8 +174,8 @@
       sel.innerHTML = state.accounts.map(a => `<option value="${a.id}">${a.name} (${a.id}) — ${fmt(a.balance)}</option>`).join('');
       if (state.accounts.some(a => a.id === prev)) sel.value = prev;
       document.getElementById('txList').innerHTML = state.txs.length
-        ? state.txs.slice(0, 8).map(t => `<div class="tx-row"><span>${t.title}</span><span class="tx-in">${t.amt}</span></div>`).join('')
-        : '<div style="font-size:12px;color:#64748b;">No deposits yet.</div>';
+        ? state.txs.slice(0, 8).map(t => `<div class="tx-row"><div><div class="tx-title">${t.title}</div><div class="tx-meta">${t.meta}</div></div><div class="${t.type === 'in' ? 'tx-in' : 'tx-out'}">${t.amt}</div></div>`).join('')
+        : '<div style="font-size:12px;color:#64748b;">No transactions yet.</div>';
     }
     render();
   </script>
