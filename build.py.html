@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>build.py - Dynamic Fake Bank</title>
+  <style>
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; background:#0d1117; color:#c9d1d9; padding:16px; }
+    .container { max-width:760px; margin:auto; }
+    .nav { margin-bottom:14px; font-size:14px; }
+    .nav a { color:#58a6ff; text-decoration:none; }
+    .card { border:1px solid #30363d; border-radius:6px; background:#161b22; padding:16px; }
+    pre { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; font-size:13px; white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav"><a href="index.html">← Back to repository</a> / <strong>build.py</strong></div>
+    <div class="card">
+      <pre>import json
+import sqlite3
+
+def main():
+    with open("config.json", "r", encoding="utf-8") as f:
+        config = json.load(f)
+    conn = sqlite3.connect(config.get("database", "db.sqlite3"))
+    print("Initialized Dynamic Fake Bank:", config.get("project_name", "Dynamic Fake Bank"))
+    conn.close()
+
+if __name__ == "__main__":
+    main()</pre>
+    </div>
+  </div>
+</body>
+</html>
