@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ha">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>README - Dynamic Fake Bank</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background-color: #0d1117;
+      color: #c9d1d9;
+      padding: 16px;
+    }
+    .container { max-width: 720px; margin: auto; }
+    .tabs {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 8px;
+    }
+    .tabs a {
+      color: #c9d1d9;
+      text-decoration: none;
+      font-size: 14px;
+      padding: 4px 8px;
+    }
+    .tabs a.active {
+      border-bottom: 2px solid #f78166;
+      font-weight: 600;
+    }
+    .card {
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 24px;
+      background: #0d1117;
+    }
+    h1 {
+      border-bottom: 1px solid #21262d;
+      padding-bottom: 10px;
+      margin-top: 0;
+    }
+    code {
+      background: #161b22;
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="tabs">
+      <a href="index.html">Files</a>
+      <a href="readme.html" class="active">README</a>
+      <a href="license.html">MIT license</a>
+    </div>
+
+    <div class="card">
+      <h1>Dynamic Fake Bank</h1>
+      <p>Wannan aiki ne na gwaji (Python) wanda ke kwaikwayon tsarin banki tare da amfani da <code>db.sqlite3</code> da <code>config.json</code>.</p>
+      <h3>Yadda ake gudanarwa</h3>
+      <p><code>python build.py</code></p>
+    </div>
+  </div>
+</body>
+</html>
